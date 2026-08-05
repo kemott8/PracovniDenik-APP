@@ -1,0 +1,936 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Pracovní deník</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1F3B57">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<!-- Pro skutečné stahování PDF se správným názvem souboru (spolehlivější než tiskový dialog) -->
+<script src="vendor/jspdf.umd.min.js"></script>
+<style>
+  :root{
+    --navy:#1F3B57;
+    --navy-light:#2E5478;
+    --gold:#C9A24B;
+    --bg:#F4F6F9;
+    --card:#FFFFFF;
+    --text:#1A1A1A;
+    --grey:#6B7280;
+    --row-alt:#EAF1F8;
+    --absence:#FCEFEA;
+    --absence-text:#8A4B1F;
+    --danger:#C0392B;
+    --radius:14px;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+    background:var(--bg); color:var(--text); padding-bottom:40px;
+  }
+  header{
+    background:var(--navy); color:#fff; padding:20px 18px 26px;
+    border-bottom:4px solid var(--gold);
+  }
+  header h1{ margin:0; font-size:22px; letter-spacing:.5px;}
+  header p{ margin:4px 0 0; color:#cfd9e6; font-size:13px;}
+  .month-nav{
+    display:flex; align-items:center; justify-content:space-between;
+    margin-top:14px; background:var(--navy-light); border-radius:10px; padding:8px 10px;
+  }
+  .month-nav button{
+    background:none; border:none; color:#fff; font-size:18px; padding:4px 10px; cursor:pointer;
+  }
+  .month-nav .label{ font-weight:600; font-size:15px;}
+  .container{ max-width:560px; margin:0 auto; padding:16px;}
+  .card{
+    background:var(--card); border-radius:var(--radius); padding:16px;
+    box-shadow:0 1px 3px rgba(0,0,0,.08); margin-bottom:16px;
+  }
+  .card h2{ font-size:15px; margin:0 0 12px; color:var(--navy); text-transform:uppercase; letter-spacing:.5px;}
+  .quick-row{ display:flex; gap:10px; margin-bottom:14px;}
+  .quick-btn{
+    flex:1; background:var(--navy); color:#fff; border:none; border-radius:10px;
+    padding:14px 8px; font-size:14px; font-weight:600; cursor:pointer;
+  }
+  .quick-btn.secondary{ background:var(--gold); color:#3a2c05;}
+  .quick-btn:active{ opacity:.8;}
+  label{ font-size:12px; color:var(--grey); display:block; margin:10px 0 4px;}
+  input[type=date], input[type=time], input[type=number], input[type=text]{
+    width:100%; padding:10px; border:1px solid #D8DEE6; border-radius:8px; font-size:15px; background:#fff;
+  }
+  .row2{ display:flex; gap:10px;}
+  .row2 > div{ flex:1;}
+  .pause-row{ display:flex; gap:8px; align-items:flex-end;}
+  .pause-row input{ flex:1;}
+  .mini-btn{
+    background:#eef2f6; border:1px solid #D8DEE6; border-radius:8px; padding:9px 10px; font-size:13px; cursor:pointer; color:var(--navy);
+  }
+  .absence-toggle{
+    display:flex; align-items:center; gap:8px; margin-top:12px; font-size:14px;
+  }
+  .chips{ display:flex; flex-wrap:wrap; gap:6px; margin-top:8px;}
+  .chip{
+    background:#eef2f6; border:1px solid #D8DEE6; border-radius:20px; padding:6px 12px; font-size:13px; cursor:pointer; color:var(--navy);
+  }
+  .save-btn{
+    width:100%; margin-top:16px; background:var(--gold); color:#3a2c05; border:none; border-radius:10px;
+    padding:13px; font-size:15px; font-weight:700; cursor:pointer;
+  }
+  .cancel-edit{
+    width:100%; margin-top:8px; background:none; border:none; color:var(--grey); font-size:13px; padding:6px; cursor:pointer; text-decoration:underline;
+  }
+  table{ width:100%; border-collapse:collapse; font-size:13px;}
+  th{ text-align:left; color:var(--grey); font-weight:600; font-size:11px; text-transform:uppercase; padding:6px 4px; border-bottom:2px solid #E2E8F0;}
+  td{ padding:9px 4px; border-bottom:1px solid #EEF1F5; vertical-align:middle;}
+  tr.absence td{ background:var(--absence); color:var(--absence-text); font-style:italic;}
+  tr.alt td{ background:var(--row-alt);}
+  .hod{ font-weight:700; text-align:right;}
+  .del{ color:var(--danger); background:none; border:none; font-size:16px; cursor:pointer; padding:2px 6px;}
+  .empty{ text-align:center; color:var(--grey); padding:24px 0; font-size:14px;}
+  .total-bar{
+    display:flex; justify-content:space-between; align-items:center;
+    background:var(--navy); color:#fff; border-radius:10px; padding:12px 16px; margin-top:10px; font-weight:700;
+  }
+  .total-bar span.num{ color:var(--gold); font-size:18px;}
+  .price-bar{ background:var(--gold); color:#3a2c05; }
+  .price-bar span.num{ color:#3a2c05; }
+  .rate-row{ margin-top:12px; }
+  .rate-row label{ margin:0 0 4px; }
+  .rate-input-group{ display:flex; align-items:center; gap:8px; }
+  .rate-input-group input{ flex:1; }
+  .rate-unit{ font-size:13px; color:var(--grey); white-space:nowrap; }
+  .footer-actions{ display:flex; gap:10px; margin-top:6px;}
+  .footer-actions button{
+    flex:1; background:#eef2f6; border:1px solid #D8DEE6; color:var(--navy); border-radius:10px; padding:10px; font-size:13px; cursor:pointer;
+  }
+  .note-small{ font-size:11px; color:var(--grey); margin-top:6px; line-height:1.4;}
+  #toast{
+    position:fixed; bottom:20px; left:50%; transform:translateX(-50%);
+    background:var(--navy); color:#fff; padding:10px 18px; border-radius:20px; font-size:13px;
+    opacity:0; pointer-events:none; transition:opacity .25s;
+  }
+  #toast.show{ opacity:1;}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Pracovní deník</h1>
+  <p>Evidence odpracovaných hodin · vše ukládáno jen v tomto telefonu</p>
+  <div class="month-nav">
+    <button id="prevMonth">‹</button>
+    <div class="label" id="monthLabel">Červenec 2026</div>
+    <button id="nextMonth">›</button>
+  </div>
+</header>
+
+<div class="container">
+
+  <!-- Údaje pro záhlaví PDF exportu -->
+  <div class="card">
+    <h2>Údaje pro PDF</h2>
+    <div class="row2">
+      <div>
+        <label for="setName">Jméno a příjmení</label>
+        <input type="text" id="setName" value="Tomasz Kowalczyk">
+      </div>
+      <div>
+        <label for="setIco">IČO</label>
+        <input type="text" id="setIco" value="29643236">
+      </div>
+    </div>
+    <div class="note-small">Uloží se v telefonu a automaticky se použije v hlavičce PDF exportu.</div>
+  </div>
+
+  <!-- Rychlé zapsání příchodu/odchodu jedním klepnutím -->
+  <div class="card">
+    <h2>Rychlý záznam</h2>
+    <div class="quick-row">
+      <button class="quick-btn" id="btnArrivalNow">⏱ Příchod teď</button>
+      <button class="quick-btn secondary" id="btnDepartureNow">🏁 Odchod teď</button>
+    </div>
+    <div class="note-small">Čas se automaticky zaokrouhlí na nejbližší čtvrthodinu. Zapisuje se k dnešnímu datu (dá se níže upravit).</div>
+  </div>
+
+  <!-- Formulář pro ruční úpravu / zápis konkrétního dne -->
+  <div class="card">
+    <h2>Zápis dne</h2>
+
+    <label for="fDate">Datum</label>
+    <input type="date" id="fDate">
+
+    <div class="absence-toggle">
+      <input type="checkbox" id="fAbsence">
+      <label style="margin:0;" for="fAbsence">Celý den bez odpracovaných hodin (svátek, dovolená…)</label>
+    </div>
+    <div class="chips" id="absenceChips">
+      <span class="chip" data-note="svátek">svátek</span>
+      <span class="chip" data-note="dovolená">dovolená</span>
+      <span class="chip" data-note="home office">home office</span>
+    </div>
+
+    <div id="rangeFields" style="display:none;">
+      <label for="fDateTo">Do data (nepovinné – pro více dní najednou, např. celá dovolená)</label>
+      <input type="date" id="fDateTo">
+      <div class="note-small">Vyplň, pokud chceš označit víc dnů najednou – víkendy se automaticky přeskočí.</div>
+    </div>
+
+    <div id="timeFields">
+      <div class="row2">
+        <div>
+          <label for="fStart">Příchod</label>
+          <input type="time" id="fStart" step="60">
+        </div>
+        <div>
+          <label for="fEnd">Odchod</label>
+          <input type="time" id="fEnd" step="60">
+        </div>
+      </div>
+      <div class="note-small" id="roundedPreview">Uloží se zaokrouhleno na čtvrthodinu, skutečný čas zůstane v datech pro kontrolu.</div>
+
+      <label for="fPause">Pauza (minuty)</label>
+      <div class="pause-row">
+        <input type="number" id="fPause" min="0" step="1" value="0">
+        <button class="mini-btn" data-add="15">+15</button>
+        <button class="mini-btn" data-add="30">+30</button>
+        <button class="mini-btn" data-add="60">+60</button>
+        <button class="mini-btn" id="pauseTimerBtn">▶ Pauza</button>
+      </div>
+    </div>
+
+    <label for="fNote">Poznámka (volitelné)</label>
+    <input type="text" id="fNote" placeholder="např. doktor, notebook…">
+
+    <button class="save-btn" id="saveBtn">Uložit den</button>
+    <button class="cancel-edit" id="cancelEditBtn" style="display:none;">Zrušit úpravu</button>
+  </div>
+
+  <!-- Přehled měsíce -->
+  <div class="card">
+    <h2>Přehled měsíce</h2>
+    <table id="entriesTable">
+      <thead>
+        <tr><th>Datum</th><th>Den</th><th>Čas</th><th>Pauza</th><th class="hod">Hod.</th><th></th></tr>
+      </thead>
+      <tbody id="entriesBody"></tbody>
+    </table>
+    <div class="empty" id="emptyMsg" style="display:none;">Zatím žádné záznamy v tomto měsíci.</div>
+    <div class="total-bar">
+      <span>Celkem za měsíc</span>
+      <span class="num" id="monthTotal">0,00 h</span>
+    </div>
+    <div class="rate-row">
+      <label for="hourlyRate">Hodinová sazba pro tento měsíc</label>
+      <div class="rate-input-group">
+        <input type="number" id="hourlyRate" min="0" step="1" placeholder="např. 350">
+        <span class="rate-unit">Kč/h</span>
+      </div>
+    </div>
+    <div class="total-bar price-bar">
+      <span>K fakturaci za měsíc</span>
+      <span class="num" id="monthPrice">—</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Data</h2>
+    <div class="footer-actions">
+      <button id="exportPdf">📄 Export do PDF</button>
+      <button id="exportCsv">⬇ CSV</button>
+    </div>
+    <div class="footer-actions" style="margin-top:8px;">
+      <button id="exportJson">⬇ Záloha (JSON)</button>
+      <button id="importJsonBtn">⬆ Obnovit ze zálohy</button>
+    </div>
+    <input type="file" id="importJsonFile" accept="application/json" style="display:none;">
+    <div class="note-small">PDF vytvoří přehledný výkaz za zobrazený měsíc (přes tiskové dialog­ové okno – zvol „Uložit jako PDF“). CSV je pro import do účetnictví. JSON záloha slouží k přenosu dat na jiný telefon.</div>
+  </div>
+
+</div>
+
+<div id="toast"></div>
+
+<script src="vendor/jspdf.umd.min.js"></script>
+<script>
+/* jsPDF si po načtení zaregistruje globální window.jspdf.jsPDF */
+/* ---------- Ukládání dat ---------- */
+// Každý záznam: { id, date:'YYYY-MM-DD', start:'HH:MM', end:'HH:MM', pauseMin:Number, note:String, absence:Boolean }
+const STORAGE_KEY = 'denik-entries-v1';
+
+function loadEntries(){
+  try{
+    return JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+  }catch(e){ return []; }
+}
+function saveEntries(entries){
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+}
+let entries = loadEntries();
+
+/* ---------- Údaje pro záhlaví PDF (jméno, IČO) ---------- */
+const SETTINGS_KEY = 'denik-settings-v1';
+function loadSettings(){
+  try{ return JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}'); }catch(e){ return {}; }
+}
+function saveSettings(s){ localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); }
+
+const setNameInput = document.getElementById('setName');
+const setIcoInput = document.getElementById('setIco');
+(function initSettings(){
+  const s = loadSettings();
+  if(s.name) setNameInput.value = s.name;
+  if(s.ico) setIcoInput.value = s.ico;
+  // Pokud v úložišti ještě nic není, uložíme rovnou výchozí (předvyplněné) hodnoty.
+  if(!s.name && !s.ico){ saveSettings({ name: setNameInput.value, ico: setIcoInput.value }); }
+})();
+[setNameInput, setIcoInput].forEach(inp => {
+  inp.addEventListener('change', () => saveSettings({ name: setNameInput.value, ico: setIcoInput.value }));
+});
+
+/* ---------- Hodinová sazba – zvlášť pro každý měsíc ---------- */
+const RATES_KEY = 'denik-rates-v1';
+function loadRates(){
+  try{ return JSON.parse(localStorage.getItem(RATES_KEY) || '{}'); }catch(e){ return {}; }
+}
+function saveRates(r){ localStorage.setItem(RATES_KEY, JSON.stringify(r)); }
+let rates = loadRates();
+
+const hourlyRateInput = document.getElementById('hourlyRate');
+hourlyRateInput.addEventListener('input', () => {
+  const key = monthKey(viewDate);
+  const val = hourlyRateInput.value;
+  if(val === ''){ delete rates[key]; } else { rates[key] = Number(val); }
+  saveRates(rates);
+  updateMonthPrice();
+});
+
+function updateMonthPrice(){
+  const key = monthKey(viewDate);
+  const rate = rates[key];
+  hourlyRateInput.value = (rate !== undefined) ? rate : '';
+  const priceEl = document.getElementById('monthPrice');
+  const totalText = document.getElementById('monthTotal').textContent; // "12,25 h"
+  const totalHours = parseFloat(totalText.replace(',', '.'));
+  if(rate && !isNaN(totalHours)){
+    const price = totalHours * rate;
+    priceEl.textContent = price.toLocaleString('cs-CZ', { maximumFractionDigits: 0 }) + ' Kč';
+  } else {
+    priceEl.textContent = '—';
+  }
+}
+
+/* ---------- Pomocné funkce ---------- */
+function pad(n){ return String(n).padStart(2,'0'); }
+
+function roundToQuarter(date){
+  let ms = date.getTime();
+  const quarter = 15*60*1000;
+  let rounded = Math.round(ms/quarter)*quarter;
+  return new Date(rounded);
+}
+function timeStringFromDate(d){
+  return pad(d.getHours()) + ':' + pad(d.getMinutes());
+}
+function roundTimeString(hhmm){
+  if(!hhmm) return hhmm;
+  const [h,m] = hhmm.split(':').map(Number);
+  const totalQuarters = Math.round((h*60+m)/15);
+  let total = totalQuarters*15;
+  total = ((total % 1440)+1440)%1440;
+  return pad(Math.floor(total/60)) + ':' + pad(total%60);
+}
+function todayISO(){
+  const d = new Date();
+  return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+}
+function minutesOfTime(t){
+  const [h,m] = t.split(':').map(Number);
+  return h*60+m;
+}
+// Počítá odpracované hodiny z REÁLNÉHO příchodu/odchodu (ne ze zaokrouhlených),
+// a AŽ CELKOVOU odpracovanou dobu zaokrouhlí na čtvrthodinu.
+// Díky tomu se chyby ze zaokrouhlení příchodu a odchodu zvlášť nesčítají
+// (např. 7:08–15:07 bez pauzy = reálně 7h59min -> zaokrouhleno na 8h, ne na 7h45min).
+function computeHoursFromEntry(entry){
+  const start = entry.startRaw || entry.start;
+  const end = entry.endRaw || entry.end;
+  if(!start || !end) return 0;
+  let diff = minutesOfTime(end) - minutesOfTime(start);
+  if(diff < 0) diff += 24*60; // přes půlnoc, pro jistotu
+  diff -= Number(entry.pauseMin||0);
+  if(diff < 0) diff = 0;
+  const roundedMin = Math.round(diff/15)*15; // zaokrouhlení CELKOVÉ doby
+  return roundedMin/60;
+}
+function formatHours(h){
+  return h.toFixed(2).replace('.',',').replace(/,00$/, ',00').replace(/(,\d)0$/,'$1');
+}
+// hezčí formát: 7.75 -> "7,75", 8.0 -> "8"
+function formatHoursNice(h){
+  let s = (Math.round(h*100)/100).toString();
+  return s.replace('.',',');
+}
+const DAY_NAMES = ['Ne','Po','Út','St','Čt','Pá','So'];
+function dayLabel(dateStr){
+  const d = new Date(dateStr+'T00:00:00');
+  return DAY_NAMES[d.getDay()];
+}
+
+/* ---------- Stav aktuálně zobrazeného měsíce ---------- */
+let viewDate = new Date(); // dnešní měsíc jako výchozí
+
+function monthKey(d){ return d.getFullYear()+'-'+pad(d.getMonth()+1); }
+
+const MONTH_NAMES = ['Leden','Únor','Březen','Duben','Květen','Červen','Červenec','Srpen','Září','Říjen','Listopad','Prosinec'];
+
+function renderMonthLabel(){
+  document.getElementById('monthLabel').textContent = MONTH_NAMES[viewDate.getMonth()] + ' ' + viewDate.getFullYear();
+}
+
+/* ---------- Vykreslení tabulky ---------- */
+function render(){
+  renderMonthLabel();
+  const key = monthKey(viewDate);
+  const monthEntries = entries
+    .filter(e => e.date.startsWith(key))
+    .sort((a,b)=> a.date.localeCompare(b.date));
+
+  const tbody = document.getElementById('entriesBody');
+  tbody.innerHTML = '';
+  document.getElementById('emptyMsg').style.display = monthEntries.length ? 'none' : 'block';
+
+  let total = 0;
+  monthEntries.forEach((e, idx) => {
+    const tr = document.createElement('tr');
+    if(e.absence){ tr.className = 'absence'; }
+    else if(idx % 2 === 1){ tr.className = 'alt'; }
+
+    const hours = e.absence ? 0 : computeHoursFromEntry(e);
+    total += hours;
+
+    const dateShort = e.date.split('-').reverse().slice(0,2).join('.') + '.';
+    const timeCell = e.absence ? (e.note || '—') : (e.start+'–'+e.end);
+    const pauseCell = e.absence ? '' : (e.pauseMin ? e.pauseMin+' min' : '—');
+    const hodCell = e.absence ? '' : formatHoursNice(hours);
+
+    // Pokud se reálně zadaný čas liší od zaokrouhleného, zobrazíme ho malým písmem pro kontrolu.
+    let rawLine = '';
+    if(!e.absence && (e.startRaw || e.endRaw)){
+      const rs = e.startRaw || e.start, re = e.endRaw || e.end;
+      if(rs !== e.start || re !== e.end){
+        rawLine = '<br><span style="color:var(--grey);font-size:11px;">reálně '+rs+'–'+re+'</span>';
+      }
+    }
+    const noteLine = (!e.absence && e.note) ? '<br><span style="color:var(--grey);font-size:11px;">'+e.note+'</span>' : '';
+
+    tr.innerHTML = `
+      <td>${dateShort}</td>
+      <td>${dayLabel(e.date)}</td>
+      <td>${timeCell}${rawLine}${noteLine}</td>
+      <td>${pauseCell}</td>
+      <td class="hod">${hodCell}</td>
+      <td><button class="del" data-id="${e.id}" title="Smazat">✕</button></td>
+    `;
+    tr.addEventListener('click', (ev) => {
+      if(ev.target.classList.contains('del')) return;
+      loadIntoForm(e);
+    });
+    tbody.appendChild(tr);
+  });
+
+  document.getElementById('monthTotal').textContent = formatHoursNice(total) + ' h';
+  updateMonthPrice();
+
+  // listeners pro mazání
+  tbody.querySelectorAll('.del').forEach(btn => {
+    btn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const id = btn.getAttribute('data-id');
+      if(confirm('Smazat tento záznam?')){
+        entries = entries.filter(e => e.id !== id);
+        saveEntries(entries);
+        render();
+      }
+    });
+  });
+}
+
+/* ---------- Formulář ---------- */
+const fDate = document.getElementById('fDate');
+const fAbsence = document.getElementById('fAbsence');
+const fStart = document.getElementById('fStart');
+const fEnd = document.getElementById('fEnd');
+const fPause = document.getElementById('fPause');
+const fNote = document.getElementById('fNote');
+const timeFields = document.getElementById('timeFields');
+const rangeFields = document.getElementById('rangeFields');
+const fDateTo = document.getElementById('fDateTo');
+let editingId = null;
+
+fDate.value = todayISO();
+
+fAbsence.addEventListener('change', () => {
+  timeFields.style.display = fAbsence.checked ? 'none' : 'block';
+  rangeFields.style.display = fAbsence.checked ? 'block' : 'none';
+});
+
+document.getElementById('absenceChips').addEventListener('click', (e) => {
+  if(e.target.classList.contains('chip')){
+    fAbsence.checked = true;
+    timeFields.style.display = 'none';
+    rangeFields.style.display = 'block';
+    fNote.value = e.target.getAttribute('data-note');
+  }
+});
+
+// Pole se NEZAOKROUHLUJE při psaní – necháváme skutečně zadaný čas (např. 7:05).
+// Příchod/odchod se zaokrouhlí na čtvrthodinu pro zobrazení, skutečný čas se uloží taky.
+// Odpracované HODINY se počítají z reálného rozdílu (přesnější) a AŽ CELÁ DOBA
+// se zaokrouhlí na čtvrthodinu – takže se chyby ze dvou zaokrouhlení nesčítají.
+function updateRoundedPreview(){
+  const s = fStart.value, e = fEnd.value;
+  const preview = document.getElementById('roundedPreview');
+  if(!s && !e){
+    preview.textContent = 'Příchod/odchod se zobrazí zaokrouhleně na čtvrthodinu; odpracovaná doba se počítá z reálného času a zaokrouhlí se až celkem.';
+    return;
+  }
+  const rs = s ? roundTimeString(s) : '—';
+  const re = e ? roundTimeString(e) : '—';
+  const pause = Number(fPause.value || 0);
+  const hoursText = (s && e) ? formatHoursNice(computeHoursFromEntry({ startRaw: s, endRaw: e, pauseMin: pause })) + ' h' : '—';
+  preview.textContent = `Zobrazí se: ${rs}–${re}  ·  odpracováno (zaokrouhleno celkem): ${hoursText}  ·  reálně zadáno ${s||'—'}–${e||'—'}.`;
+}
+[fStart, fEnd, fPause].forEach(inp => {
+  inp.addEventListener('input', updateRoundedPreview);
+});
+
+document.querySelectorAll('.mini-btn[data-add]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const add = Number(btn.getAttribute('data-add'));
+    fPause.value = Number(fPause.value || 0) + add;
+  });
+});
+
+// Jednoduchý časovač pauzy: klik start, klik stop -> přičte uplynulé minuty
+let pauseTimerStart = null;
+const pauseTimerBtn = document.getElementById('pauseTimerBtn');
+pauseTimerBtn.addEventListener('click', () => {
+  if(pauseTimerStart === null){
+    pauseTimerStart = Date.now();
+    pauseTimerBtn.textContent = '⏹ Konec pauzy';
+  } else {
+    const elapsedMin = Math.round((Date.now() - pauseTimerStart) / 60000);
+    fPause.value = Number(fPause.value || 0) + elapsedMin;
+    pauseTimerStart = null;
+    pauseTimerBtn.textContent = '▶ Pauza';
+    showToast('Pauza připsána: ' + elapsedMin + ' min');
+  }
+});
+
+function loadIntoForm(entry){
+  editingId = entry.id;
+  fDate.value = entry.date;
+  fAbsence.checked = !!entry.absence;
+  timeFields.style.display = entry.absence ? 'none' : 'block';
+  // Do formuláře natáhneme skutečný (nezaokrouhlený) čas, pokud je uložený –
+  // ať se dá případně doupravit; když raw není, použije se aspoň zaokrouhlený.
+  fStart.value = entry.startRaw || entry.start || '';
+  fEnd.value = entry.endRaw || entry.end || '';
+  fPause.value = entry.pauseMin || 0;
+  fNote.value = entry.note || '';
+  document.getElementById('cancelEditBtn').style.display = 'block';
+  updateRoundedPreview();
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+
+document.getElementById('cancelEditBtn').addEventListener('click', () => {
+  editingId = null;
+  resetForm();
+});
+
+function resetForm(){
+  fDate.value = todayISO();
+  fAbsence.checked = false;
+  timeFields.style.display = 'block';
+  rangeFields.style.display = 'none';
+  fDateTo.value = '';
+  fStart.value = '';
+  fEnd.value = '';
+  fPause.value = 0;
+  fNote.value = '';
+  document.getElementById('cancelEditBtn').style.display = 'none';
+  editingId = null;
+}
+
+// Vrátí pole dat 'YYYY-MM-DD' od..do (včetně), přeskočí víkendy.
+function dateRangeWeekdays(fromStr, toStr){
+  const out = [];
+  let d = new Date(fromStr+'T00:00:00');
+  const end = new Date(toStr+'T00:00:00');
+  while(d <= end){
+    const dow = d.getDay();
+    if(dow !== 0 && dow !== 6){
+      out.push(d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()));
+    }
+    d.setDate(d.getDate()+1);
+  }
+  return out;
+}
+
+function upsertEntry(partial){
+  const date = partial.date;
+  let existing = editingId ? entries.find(e => e.id === editingId) : entries.find(e => e.date === date);
+  if(existing){
+    Object.assign(existing, partial);
+  } else {
+    entries.push(Object.assign({ id: 'e'+Date.now()+Math.random().toString(36).slice(2,7) }, partial));
+  }
+  saveEntries(entries);
+  viewDate = new Date(date+'T00:00:00');
+  render();
+}
+
+// Pro hromadné ukládání (rozsah dat) – vždy páruje podle data, ignoruje editingId.
+function upsertByDateRaw(partial){
+  const date = partial.date;
+  let existing = entries.find(e => e.date === date);
+  if(existing){ Object.assign(existing, partial); }
+  else{ entries.push(Object.assign({ id: 'e'+Date.now()+Math.random().toString(36).slice(2,7) }, partial)); }
+}
+
+// Zjistí, jestli už pro dané datum existuje JINÝ záznam, než právě editujeme (kvůli upozornění na přepsání).
+function findConflict(date){
+  return entries.find(e => e.date === date && e.id !== editingId);
+}
+
+document.getElementById('saveBtn').addEventListener('click', () => {
+  const date = fDate.value;
+  if(!date){ showToast('Vyber datum'); return; }
+
+  if(fAbsence.checked){
+    const label = fNote.value || 'volno';
+    const toDate = fDateTo.value;
+
+    if(toDate && toDate > date){
+      // Hromadné nastavení rozsahu dat (např. celá dovolená) – víkendy se přeskočí.
+      const dates = dateRangeWeekdays(date, toDate);
+      if(dates.length === 0){ showToast('V rozsahu nejsou žádné pracovní dny'); return; }
+      const conflicts = dates.filter(d => entries.find(e => e.date === d));
+      let msg = `Nastavit „${label}" pro ${dates.length} dní (${date} – ${toDate})?`;
+      if(conflicts.length){ msg += `\n\nPozor: ${conflicts.length} z těchto dní už má záznam a bude přepsán.`; }
+      if(!confirm(msg)) return;
+      dates.forEach(d => upsertByDateRaw({ date: d, absence:true, start:null, end:null, startRaw:null, endRaw:null, pauseMin:0, note: label }));
+      saveEntries(entries);
+      viewDate = new Date(date+'T00:00:00');
+      render();
+    } else {
+      const conflict = findConflict(date);
+      if(conflict && !confirm(`Pro ${date} už existuje záznam. Opravdu ho přepsat?`)) return;
+      upsertEntry({ date, absence:true, start:null, end:null, startRaw:null, endRaw:null, pauseMin:0, note: label });
+    }
+  } else {
+    if(!fStart.value || !fEnd.value){ showToast('Vyplň příchod i odchod'); return; }
+    const conflict = findConflict(date);
+    if(conflict && !confirm(`Pro ${date} už existuje záznam. Opravdu ho přepsat?`)) return;
+    upsertEntry({
+      date, absence:false,
+      start: roundTimeString(fStart.value),   // zaokrouhleno – používá se pro výpočet hodin
+      end: roundTimeString(fEnd.value),
+      startRaw: fStart.value,                 // skutečně zadaný čas – jen pro kontrolu/evidenci
+      endRaw: fEnd.value,
+      pauseMin: Number(fPause.value || 0),
+      note: fNote.value || ''
+    });
+  }
+  showToast('Uloženo');
+  resetForm();
+});
+
+/* ---------- Rychlé tlačítka Příchod/Odchod teď ---------- */
+// Uloží se SKUTEČNÝ aktuální čas (na minutu) do *Raw i zaokrouhlený čas do start/end.
+document.getElementById('btnArrivalNow').addEventListener('click', () => {
+  const now = new Date();
+  const rawNow = timeStringFromDate(now);
+  const rounded = timeStringFromDate(roundToQuarter(now));
+  const date = todayISO();
+  fDate.value = date;
+  fAbsence.checked = false;
+  timeFields.style.display = 'block';
+  fStart.value = rawNow;
+  const existing = entries.find(e => e.date === date);
+  upsertEntry({
+    date, absence:false,
+    start: rounded,
+    startRaw: rawNow,
+    end: existing ? existing.end : null,
+    endRaw: existing ? existing.endRaw : null,
+    pauseMin: existing ? existing.pauseMin : 0,
+    note: existing ? existing.note : ''
+  });
+  showToast('Příchod zapsán: ' + rounded + ' (reálně ' + rawNow + ')');
+});
+
+document.getElementById('btnDepartureNow').addEventListener('click', () => {
+  const now = new Date();
+  const rawNow = timeStringFromDate(now);
+  const rounded = timeStringFromDate(roundToQuarter(now));
+  const date = todayISO();
+  const existing = entries.find(e => e.date === date);
+  if(!existing || !existing.start){
+    showToast('Nejdřív zapiš příchod');
+    return;
+  }
+  upsertEntry({
+    date, absence:false,
+    start: existing.start,
+    startRaw: existing.startRaw,
+    end: rounded,
+    endRaw: rawNow,
+    pauseMin: existing.pauseMin || 0,
+    note: existing.note || ''
+  });
+  showToast('Odchod zapsán: ' + rounded + ' (reálně ' + rawNow + ')');
+});
+
+/* ---------- Navigace měsíců ---------- */
+document.getElementById('prevMonth').addEventListener('click', () => {
+  viewDate = new Date(viewDate.getFullYear(), viewDate.getMonth()-1, 1);
+  render();
+});
+document.getElementById('nextMonth').addEventListener('click', () => {
+  viewDate = new Date(viewDate.getFullYear(), viewDate.getMonth()+1, 1);
+  render();
+});
+
+/* ---------- Export PDF (generuje se přímo v appce, stáhne se rovnou se správným názvem) ---------- */
+function daysInMonthOf(date){
+  return new Date(date.getFullYear(), date.getMonth()+1, 0).getDate();
+}
+
+// Sestaví data pro export (nezávisle na zobrazení) – pole řádků + celkový součet.
+function buildExportRows(){
+  const y = viewDate.getFullYear(), m = viewDate.getMonth();
+  const numDays = daysInMonthOf(viewDate);
+  const rows = [];
+  let total = 0;
+  let dataRowIdx = 0;
+
+  for(let d = 1; d <= numDays; d++){
+    const dateStr = y + '-' + pad(m+1) + '-' + pad(d);
+    const dow = new Date(y, m, d).getDay();
+    const isWeekend = (dow === 0 || dow === 6);
+    const entry = entries.find(e => e.date === dateStr);
+    const dLabel = DAY_NAMES[dow];
+    const dateShort = d + '.' + (m+1) + '.';
+
+    if(entry && entry.absence){
+      const label = (entry.note || 'volno').trim();
+      const isHoliday = label.toLowerCase() === 'svátek';
+      rows.push({ type: isHoliday ? 'holiday' : 'absence', datum: dateShort, den: dLabel, cas: label, pauza: '', hod: '', pozn: '' });
+    } else if(entry && !entry.absence){
+      const hours = computeHoursFromEntry(entry);
+      total += hours;
+      const type = (dataRowIdx % 2 === 1) ? 'alt' : 'normal';
+      dataRowIdx++;
+      rows.push({ type, datum: dateShort, den: dLabel, cas: entry.start+'–'+entry.end, pauza: entry.pauseMin ? entry.pauseMin+' min' : '—', hod: formatHoursNice(hours), pozn: entry.note || '' });
+    } else if(isWeekend){
+      rows.push({ type: 'weekend', datum: dateShort, den: dLabel, cas: '—', pauza: '', hod: '', pozn: '' });
+    } else {
+      rows.push({ type: 'blank', datum: dateShort, den: dLabel, cas: '—', pauza: '', hod: '', pozn: '' });
+    }
+  }
+  return { rows, total, y, m };
+}
+
+function exportPdfNow(){
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+  const { rows, total, y, m } = buildExportRows();
+  const monthTitle = MONTH_NAMES[m] + ' ' + y;
+  const docNo = y + '/' + pad(m+1);
+  const name = (setNameInput.value || '').trim();
+  const ico = (setIcoInput.value || '').trim();
+
+  // --- Barvy (RGB) ---
+  const NAVY = [31,59,87], GREY = [102,102,102], TEXT = [26,26,26];
+  const HEADER_BG = [189,215,238], ROW_ALT = [220,230,245];
+  const WEEKEND_BG = [221,226,232], BLANK_BG = [250,250,250];
+  const HOLIDAY_BG = [252,239,234], HOLIDAY_TX = [138,75,31];
+  const ABSENCE_BG = [234,241,248], ABSENCE_TX = [46,84,120];
+  const GRID = [175,195,216];
+
+  const marginX = 14, pageW = 210;
+  const usableW = pageW - marginX*2;
+  // sloupce (mm)
+  const colW = { datum: 20, den: 12, cas: 46, pauza: 26, hod: 16, pozn: usableW - (20+12+46+26+16) };
+  const colX = {};
+  let cx = marginX;
+  ['datum','den','cas','pauza','hod','pozn'].forEach(k => { colX[k] = cx; cx += colW[k]; });
+
+  let yPos = 16;
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9); doc.setTextColor(...GREY);
+  doc.text('Pracovní deník č. ' + docNo, marginX, yPos);
+  yPos += 7;
+  doc.setFontSize(18); doc.setTextColor(...NAVY); doc.setFont('helvetica','bold');
+  doc.text(monthTitle, marginX, yPos);
+  doc.setDrawColor(...GRID); doc.setLineWidth(0.3);
+  doc.line(marginX, yPos+2.5, pageW-marginX, yPos+2.5);
+  yPos += 9;
+
+  doc.setFontSize(10); doc.setFont('helvetica','normal'); doc.setTextColor(...TEXT);
+  let personLine = '';
+  if(name) personLine += 'Jméno a příjmení: ' + name;
+  if(ico) personLine += (personLine ? '     ' : '') + 'IČO: ' + ico;
+  if(personLine){ doc.text(personLine, marginX, yPos); yPos += 7; } else { yPos += 2; }
+
+  const rowH = 6.0, headerH = 6.5;
+  function drawRow(y0, h, bg, cells, opts={}){
+    if(bg){ doc.setFillColor(...bg); doc.rect(marginX, y0, usableW, h, 'F'); }
+    doc.setDrawColor(...GRID); doc.setLineWidth(0.15);
+    doc.rect(marginX, y0, usableW, h);
+    ['datum','den','cas','pauza','hod','pozn'].forEach(k => doc.line(colX[k], y0, colX[k], y0+h));
+    doc.line(pageW-marginX, y0, pageW-marginX, y0+h);
+    doc.setFontSize(opts.size || 8.5);
+    doc.setFont('helvetica', opts.bold ? 'bold' : (opts.italic ? 'italic' : 'normal'));
+    doc.setTextColor(...(opts.color || TEXT));
+    const pad_ = 1.6, ty = y0 + h/2 + 1.1;
+    const aligns = opts.aligns || {};
+    ['datum','den','cas','pauza','hod','pozn'].forEach(k => {
+      const val = cells[k] || '';
+      if(!val) return;
+      const align = aligns[k] || 'left';
+      let tx = colX[k] + pad_;
+      if(align === 'center') tx = colX[k] + colW[k]/2;
+      doc.text(String(val), tx, ty, { align });
+    });
+  }
+
+  // hlavička tabulky
+  drawRow(yPos, headerH, HEADER_BG, { datum:'Datum', den:'Den', cas:'Čas', pauza:'Pauza', hod:'Hod.', pozn:'Poznámka' },
+    { bold:true, color:NAVY, size:8, aligns:{datum:'center', den:'center', hod:'center'} });
+  yPos += headerH;
+
+  rows.forEach(r => {
+    let bg = null, opts = { aligns: { datum:'center', den:'center', pauza:'center', hod:'center' } };
+    if(r.type === 'alt') bg = ROW_ALT;
+    else if(r.type === 'weekend'){ bg = WEEKEND_BG; opts.color = GREY; opts.aligns.cas = 'center'; }
+    else if(r.type === 'blank'){ bg = BLANK_BG; opts.color = GREY; opts.aligns.cas = 'center'; }
+    else if(r.type === 'holiday'){ bg = HOLIDAY_BG; opts.color = HOLIDAY_TX; opts.italic = true; opts.bold = true; }
+    else if(r.type === 'absence'){ bg = ABSENCE_BG; opts.color = ABSENCE_TX; opts.italic = true; opts.bold = true; }
+    if(r.type === 'normal' || r.type === 'alt'){ /* hod. tučně přes speciální průchod níž */ }
+    drawRow(yPos, rowH, bg, r, opts);
+    if(r.type === 'normal' || r.type === 'alt'){
+      // Hodiny tučně přepsat zvlášť (pro zvýraznění)
+      doc.setFont('helvetica','bold'); doc.setFontSize(8.5); doc.setTextColor(...TEXT);
+      doc.text(String(r.hod), colX.hod + colW.hod/2, yPos + rowH/2 + 1.1, { align:'center' });
+    }
+    yPos += rowH;
+  });
+
+  // souhrnný řádek
+  yPos += 4;
+  doc.setFillColor(...HEADER_BG);
+  doc.rect(marginX, yPos, usableW, 8, 'F');
+  doc.setDrawColor(...GRID); doc.rect(marginX, yPos, usableW, 8);
+  doc.setFont('helvetica','bold'); doc.setFontSize(10); doc.setTextColor(...NAVY);
+  doc.text('CELKEM ZA ' + monthTitle.toUpperCase(), marginX + usableW - 40, yPos + 5.3, { align:'right' });
+  doc.text(formatHoursNice(total) + ' hod.', pageW - marginX - 4, yPos + 5.3, { align:'right' });
+  yPos += 16;
+
+  doc.setFont('helvetica','normal'); doc.setFontSize(10); doc.setTextColor(...TEXT);
+  doc.text('Podpis: …………………………………………………', marginX, yPos);
+
+  const filename = `Pracovni_denik_${y}-${pad(m+1)}.pdf`;
+  doc.save(filename);
+}
+
+document.getElementById('exportPdf').addEventListener('click', () => {
+  if(!window.jspdf){ showToast('PDF knihovna se ještě načítá, zkus to za chvíli znovu'); return; }
+  exportPdfNow();
+});
+
+/* ---------- Export CSV ---------- */
+document.getElementById('exportCsv').addEventListener('click', () => {
+  const key = monthKey(viewDate);
+  const monthEntries = entries.filter(e => e.date.startsWith(key)).sort((a,b)=>a.date.localeCompare(b.date));
+  let rows = [['Datum','Den','Příchod (zaokr.)','Odchod (zaokr.)','Příchod (reálně)','Odchod (reálně)','Pauza (min)','Hodiny','Poznámka']];
+  let total = 0;
+  monthEntries.forEach(e => {
+    const hours = e.absence ? 0 : computeHoursFromEntry(e);
+    total += hours;
+    rows.push([
+      e.date, dayLabel(e.date),
+      e.absence ? '' : e.start, e.absence ? '' : e.end,
+      e.absence ? '' : (e.startRaw||''), e.absence ? '' : (e.endRaw||''),
+      e.absence ? '' : (e.pauseMin||0),
+      e.absence ? '' : formatHoursNice(hours).replace(',','.'),
+      e.note || ''
+    ]);
+  });
+  rows.push(['','','','','','','Celkem', formatHoursNice(total).replace(',','.'), '']);
+  const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g,'""')}"`).join(';')).join('\n');
+  downloadFile(csv, `denik_${key}.csv`, 'text/csv');
+});
+
+document.getElementById('exportJson').addEventListener('click', () => {
+  downloadFile(JSON.stringify(entries, null, 2), 'denik_zaloha.json', 'application/json');
+});
+
+document.getElementById('importJsonBtn').addEventListener('click', () => {
+  document.getElementById('importJsonFile').click();
+});
+document.getElementById('importJsonFile').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try{
+      const imported = JSON.parse(reader.result);
+      if(!Array.isArray(imported)) throw new Error('Neplatný formát');
+      if(confirm('Nahradit stávající data ' + imported.length + ' záznamy ze zálohy?')){
+        entries = imported;
+        saveEntries(entries);
+        render();
+        showToast('Záloha obnovena');
+      }
+    }catch(err){
+      alert('Soubor se nepodařilo načíst: ' + err.message);
+    }
+  };
+  reader.readAsText(file);
+});
+
+function downloadFile(content, filename, mime){
+  const blob = new Blob([content], {type: mime});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+/* ---------- Toast ---------- */
+let toastTimer;
+function showToast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=> t.classList.remove('show'), 1800);
+}
+
+/* ---------- Service worker (funguje jen když je appka na https / localhost) ---------- */
+if('serviceWorker' in navigator && location.protocol !== 'file:'){
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('service-worker.js').catch(()=>{});
+  });
+}
+
+render();
+</script>
+</body>
+</html>
