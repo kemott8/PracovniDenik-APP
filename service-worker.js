@@ -1,5 +1,5 @@
 // Jednoduchý "cache-first" service worker – appka pak funguje i bez internetu.
-const CACHE_NAME = "denik-cache-v5";
+const CACHE_NAME = "denik-cache-v6";
 const ASSETS = [
   "./",
   "./index.html",

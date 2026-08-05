@@ -795,14 +795,14 @@ function exportPdfNow(){
   const name = (setNameInput.value || '').trim();
   const ico = (setIcoInput.value || '').trim();
 
-  // --- Barvy (RGB) – zvýšený kontrast mezi kategoriemi, ať jsou v PDF jasně rozlišitelné ---
+  // --- Barvy (RGB) – odsouhlasená paleta ---
   const NAVY = [31,59,87], GREY = [102,102,102], TEXT = [26,26,26];
   const HEADER_BG = [189,215,238];
   const ROW_ALT = [219,232,248];        // pruhování u odpracovaných dnů (modrá)
-  const WEEKEND_BG = [206,210,217];     // víkend bez záznamu (výrazná šedá)
-  const BLANK_BG = [255,255,255];       // pracovní den bez záznamu (čistě bílá)
-  const HOLIDAY_BG = [250,214,196], HOLIDAY_TX = [153,76,25];   // svátek (sytější oranžová)
-  const ABSENCE_BG = [211,238,221], ABSENCE_TX = [27,110,66];   // dovolená/home office/jiné (zelená)
+  const BLANK_BG = [236,232,224];       // pracovní den bez záznamu (jemná béžová)
+  const WEEKEND_BG = [216,211,198];     // víkend (sytější odstín stejné béžové rodiny)
+  const HOLIDAY_BG = [250,214,196], HOLIDAY_TX = [153,76,25];   // svátek (oranžová)
+  const ABSENCE_BG = [252,239,194], ABSENCE_TX = [122,91,6];    // dovolená/home office/jiné (jemná žlutá)
   const GRID = [150,170,195];
 
   const marginX = 14, pageW = 210;
