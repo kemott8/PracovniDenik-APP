@@ -10,6 +10,8 @@
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <!-- Pro skutečné stahování PDF se správným názvem souboru (spolehlivější než tiskový dialog) -->
 <script src="vendor/jspdf.umd.min.js"></script>
+<!-- Font s podporou české diakritiky (výchozí fonty v jsPDF diakritiku neumí) -->
+<script src="vendor/fonts/roboto-fonts.js"></script>
 <style>
   :root{
     --navy:#1F3B57;
@@ -748,19 +750,31 @@ function buildExportRows(){
 function exportPdfNow(){
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+
+  // Zaregistrujeme font s podporou české diakritiky (výchozí fonty v jsPDF ji neumí).
+  if(window.ROBOTO_REGULAR_B64 && window.ROBOTO_BOLD_B64){
+    doc.addFileToVFS('Roboto-Regular.ttf', window.ROBOTO_REGULAR_B64);
+    doc.addFont('Roboto-Regular.ttf', 'Roboto', 'normal');
+    doc.addFileToVFS('Roboto-Bold.ttf', window.ROBOTO_BOLD_B64);
+    doc.addFont('Roboto-Bold.ttf', 'Roboto', 'bold');
+    doc.setFont('Roboto', 'normal');
+  }
+
   const { rows, total, y, m } = buildExportRows();
   const monthTitle = MONTH_NAMES[m] + ' ' + y;
   const docNo = y + '/' + pad(m+1);
   const name = (setNameInput.value || '').trim();
   const ico = (setIcoInput.value || '').trim();
 
-  // --- Barvy (RGB) ---
+  // --- Barvy (RGB) – zvýšený kontrast mezi kategoriemi, ať jsou v PDF jasně rozlišitelné ---
   const NAVY = [31,59,87], GREY = [102,102,102], TEXT = [26,26,26];
-  const HEADER_BG = [189,215,238], ROW_ALT = [220,230,245];
-  const WEEKEND_BG = [221,226,232], BLANK_BG = [250,250,250];
-  const HOLIDAY_BG = [252,239,234], HOLIDAY_TX = [138,75,31];
-  const ABSENCE_BG = [234,241,248], ABSENCE_TX = [46,84,120];
-  const GRID = [175,195,216];
+  const HEADER_BG = [189,215,238];
+  const ROW_ALT = [219,232,248];        // pruhování u odpracovaných dnů (modrá)
+  const WEEKEND_BG = [206,210,217];     // víkend bez záznamu (výrazná šedá)
+  const BLANK_BG = [255,255,255];       // pracovní den bez záznamu (čistě bílá)
+  const HOLIDAY_BG = [250,214,196], HOLIDAY_TX = [153,76,25];   // svátek (sytější oranžová)
+  const ABSENCE_BG = [211,238,221], ABSENCE_TX = [27,110,66];   // dovolená/home office/jiné (zelená)
+  const GRID = [150,170,195];
 
   const marginX = 14, pageW = 210;
   const usableW = pageW - marginX*2;
@@ -771,17 +785,17 @@ function exportPdfNow(){
   ['datum','den','cas','pauza','hod','pozn'].forEach(k => { colX[k] = cx; cx += colW[k]; });
 
   let yPos = 16;
-  doc.setFont('helvetica', 'normal');
+  doc.setFont('Roboto', 'normal');
   doc.setFontSize(9); doc.setTextColor(...GREY);
   doc.text('Pracovní deník č. ' + docNo, marginX, yPos);
   yPos += 7;
-  doc.setFontSize(18); doc.setTextColor(...NAVY); doc.setFont('helvetica','bold');
+  doc.setFontSize(18); doc.setTextColor(...NAVY); doc.setFont('Roboto','bold');
   doc.text(monthTitle, marginX, yPos);
   doc.setDrawColor(...GRID); doc.setLineWidth(0.3);
   doc.line(marginX, yPos+2.5, pageW-marginX, yPos+2.5);
   yPos += 9;
 
-  doc.setFontSize(10); doc.setFont('helvetica','normal'); doc.setTextColor(...TEXT);
+  doc.setFontSize(10); doc.setFont('Roboto','normal'); doc.setTextColor(...TEXT);
   let personLine = '';
   if(name) personLine += 'Jméno a příjmení: ' + name;
   if(ico) personLine += (personLine ? '     ' : '') + 'IČO: ' + ico;
@@ -795,7 +809,7 @@ function exportPdfNow(){
     ['datum','den','cas','pauza','hod','pozn'].forEach(k => doc.line(colX[k], y0, colX[k], y0+h));
     doc.line(pageW-marginX, y0, pageW-marginX, y0+h);
     doc.setFontSize(opts.size || 8.5);
-    doc.setFont('helvetica', opts.bold ? 'bold' : (opts.italic ? 'italic' : 'normal'));
+    doc.setFont('Roboto', opts.bold ? 'bold' : (opts.italic ? 'italic' : 'normal'));
     doc.setTextColor(...(opts.color || TEXT));
     const pad_ = 1.6, ty = y0 + h/2 + 1.1;
     const aligns = opts.aligns || {};
@@ -825,7 +839,7 @@ function exportPdfNow(){
     drawRow(yPos, rowH, bg, r, opts);
     if(r.type === 'normal' || r.type === 'alt'){
       // Hodiny tučně přepsat zvlášť (pro zvýraznění)
-      doc.setFont('helvetica','bold'); doc.setFontSize(8.5); doc.setTextColor(...TEXT);
+      doc.setFont('Roboto','bold'); doc.setFontSize(8.5); doc.setTextColor(...TEXT);
       doc.text(String(r.hod), colX.hod + colW.hod/2, yPos + rowH/2 + 1.1, { align:'center' });
     }
     yPos += rowH;
@@ -836,12 +850,12 @@ function exportPdfNow(){
   doc.setFillColor(...HEADER_BG);
   doc.rect(marginX, yPos, usableW, 8, 'F');
   doc.setDrawColor(...GRID); doc.rect(marginX, yPos, usableW, 8);
-  doc.setFont('helvetica','bold'); doc.setFontSize(10); doc.setTextColor(...NAVY);
+  doc.setFont('Roboto','bold'); doc.setFontSize(10); doc.setTextColor(...NAVY);
   doc.text('CELKEM ZA ' + monthTitle.toUpperCase(), marginX + usableW - 40, yPos + 5.3, { align:'right' });
   doc.text(formatHoursNice(total) + ' hod.', pageW - marginX - 4, yPos + 5.3, { align:'right' });
   yPos += 16;
 
-  doc.setFont('helvetica','normal'); doc.setFontSize(10); doc.setTextColor(...TEXT);
+  doc.setFont('Roboto','normal'); doc.setFontSize(10); doc.setTextColor(...TEXT);
   doc.text('Podpis: …………………………………………………', marginX, yPos);
 
   const filename = `Pracovni_denik_${y}-${pad(m+1)}.pdf`;

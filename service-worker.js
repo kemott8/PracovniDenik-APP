@@ -1,5 +1,5 @@
 // Jednoduchý "cache-first" service worker – appka pak funguje i bez internetu.
-const CACHE_NAME = "denik-cache-v2";
+const CACHE_NAME = "denik-cache-v4";
 const ASSETS = [
   "./",
   "./index.html",
@@ -7,6 +7,7 @@ const ASSETS = [
   "./icons/icon-192.png",
   "./icons/icon-512.png",
   "./vendor/jspdf.umd.min.js",
+  "./vendor/fonts/roboto-fonts.js",
 ];
 
 self.addEventListener("install", (event) => {
