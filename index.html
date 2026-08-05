@@ -713,9 +713,35 @@ function daysInMonthOf(date){
 }
 
 // Sestaví data pro export (nezávisle na zobrazení) – pole řádků + celkový součet.
+/* ---------- České státní svátky – počítané automaticky (funguje pro libovolný rok) ---------- */
+function calculateEasterSunday(year){
+  // Gaussův/Meeus algoritmus pro výpočet data Velikonoční neděle (gregoriánský kalendář)
+  const a = year % 19, b = Math.floor(year / 100), c = year % 100;
+  const d = Math.floor(b / 4), e = b % 4;
+  const f = Math.floor((b + 8) / 25);
+  const g = Math.floor((b - f + 1) / 3);
+  const h = (19*a + b - d - g + 15) % 30;
+  const i = Math.floor(c / 4), k = c % 4;
+  const l = (32 + 2*e + 2*i - h - k) % 7;
+  const m = Math.floor((a + 11*h + 22*l) / 451);
+  const month = Math.floor((h + l - 7*m + 114) / 31);
+  const day = ((h + l - 7*m + 114) % 31) + 1;
+  return new Date(year, month - 1, day);
+}
+function czechHolidaysOf(year){
+  const easter = calculateEasterSunday(year);
+  const goodFriday = new Date(easter); goodFriday.setDate(easter.getDate() - 2);
+  const easterMonday = new Date(easter); easterMonday.setDate(easter.getDate() + 1);
+  const fmt = (d) => d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate());
+  const fixed = [[1,1],[5,1],[5,8],[7,5],[7,6],[9,28],[10,28],[11,17],[12,24],[12,25],[12,26]]
+    .map(([mo,da]) => `${year}-${pad(mo)}-${pad(da)}`);
+  return new Set([...fixed, fmt(goodFriday), fmt(easterMonday)]);
+}
+
 function buildExportRows(){
   const y = viewDate.getFullYear(), m = viewDate.getMonth();
   const numDays = daysInMonthOf(viewDate);
+  const holidays = czechHolidaysOf(y);
   const rows = [];
   let total = 0;
   let dataRowIdx = 0;
@@ -738,6 +764,9 @@ function buildExportRows(){
       const type = (dataRowIdx % 2 === 1) ? 'alt' : 'normal';
       dataRowIdx++;
       rows.push({ type, datum: dateShort, den: dLabel, cas: entry.start+'–'+entry.end, pauza: entry.pauseMin ? entry.pauseMin+' min' : '—', hod: formatHoursNice(hours), pozn: entry.note || '' });
+    } else if(holidays.has(dateStr)){
+      // Automaticky rozpoznaný státní svátek – není potřeba zapisovat ručně.
+      rows.push({ type: 'holiday', datum: dateShort, den: dLabel, cas: 'svátek', pauza: '', hod: '', pozn: '' });
     } else if(isWeekend){
       rows.push({ type: 'weekend', datum: dateShort, den: dLabel, cas: '—', pauza: '', hod: '', pozn: '' });
     } else {
@@ -863,9 +892,23 @@ function exportPdfNow(){
 }
 
 document.getElementById('exportPdf').addEventListener('click', () => {
-  if(!window.jspdf){ showToast('PDF knihovna se ještě načítá, zkus to za chvíli znovu'); return; }
-  exportPdfNow();
+  attemptExportPdf();
 });
+
+// Kontrolujeme, že jsou načtené OBĚ věci potřebné pro správné PDF: knihovna i font
+// s českou diakritikou. Dřív se kontrolovala jen knihovna, takže se občas stihlo
+// vygenerovat PDF ještě předtím, než byl font hotový – a diakritika pak chyběla.
+function attemptExportPdf(retriesLeft){
+  if(retriesLeft === undefined) retriesLeft = 15;
+  const ready = window.jspdf && window.ROBOTO_REGULAR_B64 && window.ROBOTO_BOLD_B64;
+  if(ready){ exportPdfNow(); return; }
+  if(retriesLeft <= 0){
+    showToast('PDF se nepodařilo připravit. Zkontroluj připojení k internetu a appku znovu otevři.');
+    return;
+  }
+  if(retriesLeft === 15){ showToast('Appka se ještě dokončuje načítat, chvilku strpení…'); }
+  setTimeout(() => attemptExportPdf(retriesLeft - 1), 300);
+}
 
 /* ---------- Export CSV ---------- */
 document.getElementById('exportCsv').addEventListener('click', () => {
